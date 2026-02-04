@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from enum import Enum
 from typing import Optional
+from app.domain.exceptions.base import ValidationError
 
 
 class TaskStatus(Enum):
@@ -62,3 +63,26 @@ class Task:
     def unassign(self) -> None:
         self.assignee_id = None
         self.updated_at = datetime.now()
+
+    def update(
+        self,
+        title: str | None = None,
+        description: str | None = None,
+        assignee_id: int | None = None,
+        status: TaskStatus | None = None,
+    ):
+        if title is not None:
+            self.title = title
+        if description is not None:
+            self.description = description
+        if assignee_id is not None:
+            self.assignee_id = assignee_id
+        if status is not None:
+            self.change_status(status)
+
+        self.updated_at = datetime.utcnow()
+
+    def change_status(self, status: TaskStatus):
+        if status not in TaskStatus:
+            raise ValidationError("Invalid status")
+        self.status = status
