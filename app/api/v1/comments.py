@@ -45,5 +45,6 @@ async def update_comment(
     return await service.update_comment(
         uow=uow,
         comment_id=comment_id,
+        task_id=task_id,
         text=data.text,
     )

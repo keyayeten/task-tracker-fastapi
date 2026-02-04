@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import init_db, close_db, db_manager
 from app.api.router import router
+from app.api.handlers import register_exception_handlers
 import logging
 from app.utils.custom_logging import handler
 
@@ -47,6 +48,7 @@ if settings.CORS_ORIGINS:
         allow_headers=["*"],
     )
 
+register_exception_handlers(app)
 app.include_router(router)
 
 

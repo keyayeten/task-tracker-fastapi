@@ -44,6 +44,7 @@ class CommentService:
     async def update_comment(
         self,
         uow: UnitOfWork,
+        task_id: int,
         comment_id: int,
         text: str,
     ) -> Comment:
@@ -51,6 +52,9 @@ class CommentService:
             comment = await uow.comment_repo.get_by_id(comment_id)
             if not comment:
                 raise NotFoundError("Comment not found")
+
+            if comment.task_id != task_id:
+                raise ValidationError("Comment does not belong to this task")
 
             comment.edit_text(text)
             return await uow.comment_repo.update(comment)

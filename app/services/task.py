@@ -43,12 +43,13 @@ class TaskService:
         filters: TaskListFilters,
     ) -> list[Task]:
         async with uow:
-            return await uow.task_repo.list(
+            tasks = await uow.task_repo.list(
                 status=filters.status,
                 author_id=filters.author_id,
                 assignee_id=filters.assignee_id,
                 search=filters.search,
             )
+            return tasks or []
 
     async def update_task(self, uow, task_id, data):
         async with uow:
@@ -66,4 +67,7 @@ class TaskService:
 
     async def delete_task(self, uow, task_id: int):
         async with uow:
+            task = await uow.task_repo.get_by_id(task_id)
+            if not task:
+                raise NotFoundError("Task not found")
             await uow.task_repo.delete(task_id)
