@@ -1,52 +1,52 @@
 import sys
 import os
 from logging.config import fileConfig
-from sqlalchemy import engine_from_config
-from sqlalchemy import pool
+
 from alembic import context
+from sqlalchemy import engine_from_config, pool
 
 
-sys.path.append(os.path.dirname(os.path.abspath(__file__)) + '/..')
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(BASE_DIR, ".."))
 
 
 from app.core.database import Base  # noqa
-from app.infrastucture.database.models import UserModel, CommentModel, TaskModel  # noqa
+from app.infrastucture.database.models import (  # noqa
+    UserModel,
+    TaskModel,
+    CommentModel,
+)
 from app.core.config import settings  # noqa
 
-target_metadata = Base.metadata
 
 config = context.config
 
-if config.config_file_name is not None:
+if config.config_file_name:
     fileConfig(config.config_file_name)
 
+target_metadata = Base.metadata
 
-def get_url():
-    database_url = os.getenv("DATABASE_URL")
 
-    if database_url:
-        print(f"Using DATABASE_URL from env: {database_url}")
-        return database_url
+def get_sync_database_url() -> str:
+    """
+    Alembic MUST use sync driver
+    """
+    url = settings.DATABASE_URL_SYNC
 
-    db_url = str(settings.SQLALCHEMY_DATABASE_URL)
+    if not url:
+        raise RuntimeError("DATABASE_URL_SYNC is not configured")
 
-    if "+asyncpg" in db_url:
-        db_url = db_url.replace("+asyncpg", "+psycopg2")
-        print(f"Converted async URL to sync: {db_url}")
-    elif "+psycopg2" not in db_url:
-        db_url = db_url.replace("postgresql://", "postgresql+psycopg2://")
-        print(f"Added psycopg2 driver: {db_url}")
-
-    return db_url
+    print(f"[alembic] Using DB url: {url}")
+    return url
 
 
 def run_migrations_offline() -> None:
-    url = get_url()
     context.configure(
-        url=url,
+        url=get_sync_database_url(),
         target_metadata=target_metadata,
         literal_binds=True,
         dialect_opts={"paramstyle": "named"},
+        compare_type=True,
     )
 
     with context.begin_transaction():
@@ -54,23 +54,20 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    database_url = get_url()
-    configuration = config.get_section(config.config_ini_section)
-    if configuration is None:
-        configuration = {}
+    configuration = config.get_section(config.config_ini_section) or {}
+    configuration["sqlalchemy.url"] = get_sync_database_url()
 
-    configuration['sqlalchemy.url'] = database_url
-
-    connectable = engine_from_config(
+    engine = engine_from_config(
         configuration,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
 
-    with connectable.connect() as connection:
+    with engine.connect() as connection:
         context.configure(
             connection=connection,
-            target_metadata=target_metadata
+            target_metadata=target_metadata,
+            compare_type=True,
         )
 
         with context.begin_transaction():

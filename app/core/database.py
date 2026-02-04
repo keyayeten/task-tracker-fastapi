@@ -28,7 +28,7 @@ class DatabaseManager:
     def init_engine(self) -> None:
         if self._engine is None:
             self._engine = create_async_engine(
-                str(settings.SQLALCHEMY_DATABASE_URL),
+                str(settings.DATABASE_URL_ASYNC),
                 echo=settings.SQLALCHEMY_ECHO,
                 pool_pre_ping=True,
                 pool_size=settings.SQLALCHEMY_POOL_SIZE,

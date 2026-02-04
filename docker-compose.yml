@@ -28,21 +28,20 @@ services:
       - ./alembic.ini:/app/alembic.ini
       - ./alembic:/app/alembic
     environment:
-      - ENV_MODE=docker
-      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-fastapi_user}:${POSTGRES_PASSWORD:-fastapi_password}@db:5432/${POSTGRES_DB:-fastapi_db}
+      ENV_MODE: docker
     depends_on:
       db:
         condition: service_healthy
     command: >
       sh -c "cd /app &&
-             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
+            uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
   migrations:
     build: .
     container_name: fastapi_migrations
     environment:
-      - ENV_MODE=docker
-      - DATABASE_URL=postgresql://${POSTGRES_USER:-fastapi_user}:${POSTGRES_PASSWORD:-fastapi_password}@db:5432/${POSTGRES_DB:-fastapi_db}
+      ENV_MODE: docker
+      DATABASE_URL_SYNC: postgresql+psycopg2://${POSTGRES_USER:-fastapi_user}:${POSTGRES_PASSWORD:-fastapi_password}@db:5432/${POSTGRES_DB:-fastapi_db}
     depends_on:
       db:
         condition: service_healthy
@@ -52,6 +51,6 @@ services:
       - ./alembic:/app/alembic
     command: >
       sh -c "cd /app &&
-             alembic upgrade head"
+            alembic upgrade head"
 volumes:
   postgres_data:

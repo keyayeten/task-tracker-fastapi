@@ -22,3 +22,9 @@ class SqlAlchemyUnitOfWork(UnitOfWork):
         else:
             await self.session.commit()
         await self.session.close()
+
+    async def commit(self):
+        await self.session.commit()
+
+    async def rollback(self):
+        await self.session.rollback()
