@@ -5,15 +5,15 @@ services:
     image: postgres:15-alpine
     container_name: fastapi_db
     environment:
-      POSTGRES_USER: fastapi_user
-      POSTGRES_PASSWORD: fastapi_password
-      POSTGRES_DB: fastapi_db
+      POSTGRES_USER: ${POSTGRES_USER:-fastapi_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fastapi_password}
+      POSTGRES_DB: ${POSTGRES_DB:-fastapi_db}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U fastapi_user -d fastapi_db"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fastapi_user} -d ${POSTGRES_DB:-fastapi_db}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -22,32 +22,36 @@ services:
     build: .
     container_name: fastapi_app
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8000}:8000"
     volumes:
-      - ./src:/app/src
+      - ./app:/app/app
+      - ./alembic.ini:/app/alembic.ini
+      - ./alembic:/app/alembic
     environment:
-      DATABASE_URL: postgresql://fastapi_user:fastapi_password@db:5432/fastapi_db
+      - ENV_MODE=docker
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-fastapi_user}:${POSTGRES_PASSWORD:-fastapi_password}@db:5432/${POSTGRES_DB:-fastapi_db}
     depends_on:
       db:
         condition: service_healthy
-    command: uvicorn src.app.main:app --host 0.0.0.0 --port 8000 --reload
+    command: >
+      sh -c "cd /app &&
+             uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload"
 
   migrations:
     build: .
     container_name: fastapi_migrations
     environment:
-      DATABASE_URL: postgresql://fastapi_user:fastapi_password@db:5432/fastapi_db
+      - ENV_MODE=docker
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-fastapi_user}:${POSTGRES_PASSWORD:-fastapi_password}@db:5432/${POSTGRES_DB:-fastapi_db}
     depends_on:
       db:
         condition: service_healthy
     volumes:
-      - ./src:/app/src
+      - ./app:/app/app
+      - ./alembic.ini:/app/alembic.ini
+      - ./alembic:/app/alembic
     command: >
-      sh -c "echo 'DATABASE_URL: $DATABASE_URL' && 
-             echo 'Checking alembic.ini...' && 
-             cat /app/src/alembic.ini && 
-             echo 'Running migrations...' && 
-             cd /app/src && alembic upgrade head"
-
+      sh -c "cd /app &&
+             alembic upgrade head"
 volumes:
   postgres_data:
